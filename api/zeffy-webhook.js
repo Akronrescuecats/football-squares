@@ -20,6 +20,16 @@ BOARD DEFINITIONS
 */
 
 const BOARDS = {
+  christmas: {
+    spreadsheetEnv: "CHRISTMAS_SPREADSHEET_ID",
+    gameNames: [
+      "christmas",
+      "christmas special",
+      "christmas football squares",
+      "christmas special: december 25–26"
+    ]
+  },
+
   
     thanksgiving: {
     spreadsheetEnv: "THANKSGIVING_SPREADSHEET_ID",
