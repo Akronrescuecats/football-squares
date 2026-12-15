@@ -531,6 +531,10 @@ function findBoard(
       gameAnswer
     );
 
+  if (normalized === "week 16: christmas games") {
+    return { key: "christmas", config: BOARDS.christmas };
+  }
+
   if (normalized === "week 12: thanksgiving games") {
   return {
     key: "thanksgiving",
