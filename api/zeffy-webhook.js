@@ -247,6 +247,31 @@ const BOARDS = {
       "regular season week 18",
       "week 18"
     ]
+  },
+
+  wildcard: {
+    spreadsheetEnv: "PLAYOFF_WILD_CARD_SPREADSHEET_ID",
+    gameNames: ["wild card","wild card","playoff wild card"]
+  },
+
+  divisional: {
+    spreadsheetEnv: "PLAYOFF_DIVISIONAL_SPREADSHEET_ID",
+    gameNames: ["divisional round","divisional","playoff divisional round"]
+  },
+
+  afcchampionship: {
+    spreadsheetEnv: "PLAYOFF_AFC_CHAMPIONSHIP_SPREADSHEET_ID",
+    gameNames: ["afc championship","afc championship","playoff afc championship"]
+  },
+
+  superbowl50: {
+    spreadsheetEnv: "SUPER_BOWL_50_SPREADSHEET_ID",
+    gameNames: ["super bowl $50","super bowl 50","super bowl 50"]
+  },
+
+  superbowl100: {
+    spreadsheetEnv: "SUPER_BOWL_100_SPREADSHEET_ID",
+    gameNames: ["super bowl $100","super bowl 100","super bowl 100"]
   }
 };
 
