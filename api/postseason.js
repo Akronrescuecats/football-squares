@@ -1,19 +1,22 @@
 import crypto from "crypto";
 
 const CONFIG = Object.freeze({
+  "wild-card-2": {env: "PLAYOFF_WILD_CARD_SPREADSHEET_ID", title: "Wild Card — Board 2", price: 25, boardNumber: 2},
   "wild-card": {
     "env": "PLAYOFF_WILD_CARD_SPREADSHEET_ID",
-    "title": "Wild Card",
+    "title": "Wild Card — Board 1",
     "price": 25
   },
+  "divisional-2": {env: "PLAYOFF_DIVISIONAL_SPREADSHEET_ID", title: "Divisional Round — Board 2", price: 25, boardNumber: 2},
   "divisional": {
     "env": "PLAYOFF_DIVISIONAL_SPREADSHEET_ID",
-    "title": "Divisional Round",
+    "title": "Divisional Round — Board 1",
     "price": 25
   },
+  "afc-championship-2": {env: "PLAYOFF_AFC_CHAMPIONSHIP_SPREADSHEET_ID", title: "AFC Championship — Board 2", price: 25, boardNumber: 2},
   "afc-championship": {
     "env": "PLAYOFF_AFC_CHAMPIONSHIP_SPREADSHEET_ID",
-    "title": "AFC Championship",
+    "title": "AFC Championship — Board 1",
     "price": 25
   },
   "super-bowl-50": {
@@ -29,8 +32,8 @@ const CONFIG = Object.freeze({
 });
 function createBoardHandler(config) {
 
-const SHEET_NAME = "Squares";
-const SETTINGS_SHEET_NAME = "Settings";
+const SHEET_NAME = config.boardNumber === 2 ? "'Squares 2'" : "Squares";
+const SETTINGS_SHEET_NAME = config.boardNumber === 2 ? "'Settings 2'" : "Settings";
 const CURRENCY_CODE = "USD";
 
 /*
