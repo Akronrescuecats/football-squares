@@ -366,7 +366,7 @@
   <p class="instructions">
     Tap every green square you would like.
     Selected squares turn blue.
-    Your squares will be held for 15 minutes after reservation. When paying with Zeffy, select Divisional Round and enter the same email and square numbers.
+    Your squares will be held for 15 minutes after reservation. When paying with Zeffy, select Divisional Round, the correct board number, and enter the same email and square numbers. For Venmo, include the round, board number and square numbers in your payment note.
   </p>
 
   <div class="legend">
@@ -588,9 +588,12 @@
 <script>
 
 const PRICE_PER_SQUARE = 25;
+const BOARD_NUMBER = new URLSearchParams(location.search).get("board") === "2" ? 2 : 1;
 const BOARD_NAME = "Divisional Round";
+document.querySelector(".subtitle").textContent = BOARD_NAME + " — Board " + BOARD_NUMBER;
+document.title = "Akron Rescue Cats " + BOARD_NAME + " — Board " + BOARD_NUMBER;
 let salesOpen = false;
-const API_URL = "/api/postseason?board=divisional";
+const API_URL = "/api/postseason?board=divisional" + (BOARD_NUMBER === 2 ? "-2" : "");
 
 const PAYMENT_LINKS = {
 
@@ -1116,7 +1119,7 @@ document
         document.getElementById(
           "paymentSummary"
         ).innerHTML =
-          "<strong>Squares:</strong> " +
+          "<strong>" + BOARD_NAME + " — Board " + BOARD_NUMBER + "</strong><br><strong>Squares:</strong> " +
           result.squares.join(", ") +
 
           "<br><strong>Price per square:</strong> $" +
@@ -1241,7 +1244,7 @@ async function choosePaymentMethod(
       );
     }
 
-    if (method === "zeffy") paymentStatus.textContent = "Select " + BOARD_NAME + " and enter the reserved square numbers and email: " + currentReservation.email;
+    if (method === "zeffy") paymentStatus.textContent = "Select " + BOARD_NAME + ", Board " + BOARD_NUMBER + ", and enter the reserved square numbers and email: " + currentReservation.email;
     if (paymentWindow) {
 
       paymentWindow.location.href =
