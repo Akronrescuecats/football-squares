@@ -10,7 +10,10 @@ const TWO_BOARD_WEEKS = new Set([
   "regular15",
   "regular16",
   "regular17",
-  "regular18"
+  "regular18",
+  "wildcard",
+  "divisional",
+  "afcchampionship"
 ]);
 
 
