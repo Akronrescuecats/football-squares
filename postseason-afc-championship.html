@@ -3,18 +3,18 @@
 
 <head>
 
-  <meta charset="UTF-8">
+ <meta charset="UTF-8">
 
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
+ <meta
+ name="viewport"
+ content="width=device-width, initial-scale=1"
   >
 
-  <title>
+ <title>
     Akron Rescue Cats AFC Championship Football Squares
-  </title>
+ </title>
 
-  <style>
+ <style>
 
     * {
       box-sizing: border-box;
@@ -334,7 +334,7 @@
       }
     }
 
-  </style>
+ </style>
 
 </head>
 
@@ -342,90 +342,103 @@
 
 <div class="page">
 
-  <a
-    class="back-link"
-    href="/postseason.html"
+ <a
+ class="back-link"
+ href="/postseason.html"
   >
     ← Playoff &amp; Super Bowl Boards
-  </a>
+ </a>
 
-  <h1>
+ <h1>
     Akron Rescue Cats
-  </h1>
+ </h1>
 
-  <p class="subtitle">
+ <p class="subtitle">
     AFC Championship
-  </p>
+ </p>
 
-  <div class="price-line">
+ <div class="price-line">
     $25 per square
-  </div>
+ </div>
 
-  <div id="payouts" class="price-line">1st Quarter: $175 • Halftime: $300 • 3rd Quarter: $175 • Final: $500 • Final Touch: $25 each (up to 4)</div><p class="instructions">Maximum prize pool: $1,250</p><p id="matchup" class="instructions">Matchup &amp; kickoff: TBD</p><p id="saleStatus" class="instructions" style="font-weight:bold;color:#c60c30">Preview only — reservations are closed.</p>
+ <div id="payouts" class="price-line">1st Quarter: $175 • Halftime: $300 • 3rd Quarter: $175 • Final: $500 • Final Touch: $25 each (up to 4)</div>
+ <p id="matchup" class="instructions">Matchup and kickoff TBD</p>
+ <p class="instructions">Maximum prize pool: $1,250 per board</p>
 
-  <p class="instructions">
+ <p class="instructions">
     Tap every green square you would like.
     Selected squares turn blue.
-    Your squares will be held for 15 minutes after reservation. When paying with Zeffy, select AFC Championship, the correct board number, and enter the same email and square numbers. For Venmo, include the round, board number and square numbers in your payment note.
-  </p>
+Your squares will be held for 15 minutes after reservation.
+<br><br>
+<strong>Paying with Zeffy?</strong>
+Please reserve squares from only one board at a time.
+Select AFC Championship and the correct board number when completing
+your Zeffy payment, and use the same email address
+you entered when reserving your squares.
+<br><br>
+PayPal allows you to purchase squares from both boards
+in a single transaction. For Venmo, include the round, board and square numbers in your payment note. </p>
 
-  <div class="legend">
+ <div class="legend">
     🟩 Available &nbsp;&nbsp;
     🟦 Selected &nbsp;&nbsp;
     🟨 Pending &nbsp;&nbsp;
     🟥 Sold
-  </div>
+ </div>
 
-  <div class="selection-bar">
+ <div class="selection-bar">
 
-    <div
-      id="selectionSummary"
-      class="selection-summary"
+ <div
+ id="selectionSummary"
+ class="selection-summary"
     >
       No squares selected
-    </div>
+ </div>
 
-    <button
-      id="reserveButton"
-      class="reserve-button"
-      type="button"
-      disabled
-      onclick="openReservationModal()"
+ <button
+ id="reserveButton"
+ class="reserve-button"
+ type="button"
+ disabled
+ onclick="openReservationModal()"
     >
       Select Squares
-    </button>
+ </button>
 
-    <button
-      id="clearButton"
-      class="clear-button"
-      type="button"
-      style="display:none;"
-      onclick="clearSelections()"
+ <button
+ id="clearButton"
+ class="clear-button"
+ type="button"
+ style="display:none;"
+ onclick="clearSelections()"
     >
       Clear
-    </button>
+ </button>
 
-  </div>
+ </div>
 
-  <div id="loading" class="loading">
+ <div id="loading" class="loading">
     Loading board...
-  </div>
+ </div>
 
-  <div
-    id="error"
-    class="error"
-    style="display:none;"
+ <div
+ id="error"
+ class="error"
+ style="display:none;"
   ></div>
 
-  <div id="board" class="board"></div>
+ <h2>Board 1</h2><p id="boardStatus1" class="instructions" role="status">Checking availability…</p>
+ <div id="board1" class="board"></div>
+ <h2>Board 2</h2><p id="boardStatus2" class="instructions" role="status">Checking availability…</p>
+ <div id="board2" class="board"></div>
 
-  <button
-    type="button"
-    class="refresh-button"
-    onclick="loadBoard()"
+ <button
+ type="button"
+ class="refresh-button"
+ onclick="loadBoard()"
   >
     Refresh Board
-  </button>
+ </button>
 
 </div>
 
@@ -434,77 +447,77 @@
 
 <div id="reservationModal" class="modal">
 
-  <div class="modal-content">
+ <div class="modal-content">
 
-    <h2>
+ <h2>
       Reserve Selected Squares
-    </h2>
+ </h2>
 
-    <div
-      id="selectedList"
-      class="selected-list"
+ <div
+ id="selectedList"
+ class="selected-list"
     ></div>
 
-    <form id="reservationForm">
+ <form id="reservationForm">
 
-      <label for="buyerName">
+ <label for="buyerName">
         Name
-      </label>
+ </label>
 
-      <input
-        id="buyerName"
-        type="text"
-        required
+ <input
+ id="buyerName"
+ type="text"
+ required
       >
 
-      <label for="buyerEmail">
+ <label for="buyerEmail">
         Email
-      </label>
+ </label>
 
-      <input
-        id="buyerEmail"
-        type="email"
-        required
+ <input
+ id="buyerEmail"
+ type="email"
+ required
       >
 
-      <label for="buyerPhone">
+ <label for="buyerPhone">
         Phone
-      </label>
+ </label>
 
-      <input
-        id="buyerPhone"
-        type="tel"
-        required
+ <input
+ id="buyerPhone"
+ type="tel"
+ required
       >
 
-      <div
-        id="reservationMessage"
-        class="message"
+ <div
+ id="reservationMessage"
+ class="message"
       ></div>
 
-      <div class="button-row">
+ <div class="button-row">
 
-        <button
-          type="button"
-          class="cancel-button"
-          onclick="closeReservationModal()"
+ <button
+ type="button"
+ class="cancel-button"
+ onclick="closeReservationModal()"
         >
           Cancel
-        </button>
+ </button>
 
-        <button
-          id="submitReservationButton"
-          type="submit"
-          class="submit-button"
+ <button
+ id="submitReservationButton"
+ type="submit"
+ class="submit-button"
         >
           Continue to Payment
-        </button>
+ </button>
 
-      </div>
+ </div>
 
-    </form>
+ </form>
 
-  </div>
+ </div>
 
 </div>
 
@@ -513,67 +526,67 @@
 
 <div id="paymentModal" class="modal">
 
-  <div class="modal-content">
+ <div class="modal-content">
 
-    <h2>
+ <h2>
       Squares Reserved!
-    </h2>
+ </h2>
 
-    <div
-      id="paymentSummary"
-      class="selected-list"
+ <div
+ id="paymentSummary"
+ class="selected-list"
     ></div>
 
-    <div class="payment-note">
+ <div class="payment-note">
       Your squares are being held for
-      <strong>15 minutes</strong>.
+ <strong>15 minutes</strong>.
       Please complete payment before the hold expires.
-    </div>
+ </div>
 
-    <div class="payment-title">
+ <div class="payment-title">
       Pay automatically with PayPal
-    </div>
+ </div>
 
-    <div id="paypal-button-container"></div>
+ <div id="paypal-button-container"></div>
 
-    <div class="payment-title">
+ <div class="payment-title">
       Other Payment Options
-    </div>
+ </div>
 
-    <button
-      type="button"
-      class="payment-button zeffy" id="zeffyButton" style="display:none"
-      onclick="choosePaymentMethod('zeffy')"
+ <button
+ type="button"
+ class="payment-button zeffy" id="zeffyButton" style="display:none;"
+ onclick="choosePaymentMethod('zeffy')"
     >
       Pay with Zeffy — Preferred
-    </button>
+ </button>
 
-    <button
-      type="button"
-      class="payment-button venmo"
-      onclick="choosePaymentMethod('venmo')"
+ <button
+ type="button"
+ class="payment-button venmo"
+ onclick="choosePaymentMethod('venmo')"
     >
       Pay with Venmo
-    </button>
+ </button>
 
-    <div
-      id="paymentStatus"
-      class="message"
+ <div
+ id="paymentStatus"
+ class="message"
     ></div>
 
-    <div class="button-row">
+ <div class="button-row">
 
-      <button
-        type="button"
-        class="cancel-button"
-        onclick="closePaymentModal()"
+ <button
+ type="button"
+ class="cancel-button"
+ onclick="closePaymentModal()"
       >
         Close
-      </button>
+ </button>
 
-    </div>
+ </div>
 
-  </div>
+ </div>
 
 </div>
 
@@ -581,19 +594,16 @@
 <!-- PAYPAL -->
 
 <script
-  src="https://www.paypal.com/sdk/js?client-id=AQ1WSxSGp7DG_e5Hvf8yvECA1ScYDu4rrKHrV3xxIYqaXl3V54Z-2N-W65IJimxAWcjd4Sn-NxPt5RZa&currency=USD&intent=capture">
+ src="https://www.paypal.com/sdk/js?client-id=AQ1WSxSGp7DG_e5Hvf8yvECA1ScYDu4rrKHrV3xxIYqaXl3V54Z-2N-W65IJimxAWcjd4Sn-NxPt5RZa&currency=USD&intent=capture">
 </script>
 
 
 <script>
 
 const PRICE_PER_SQUARE = 25;
-const BOARD_NUMBER = new URLSearchParams(location.search).get("board") === "2" ? 2 : 1;
-const BOARD_NAME = "AFC Championship";
-document.querySelector(".subtitle").textContent = BOARD_NAME + " — Board " + BOARD_NUMBER;
-document.title = "Akron Rescue Cats " + BOARD_NAME + " — Board " + BOARD_NUMBER;
-let salesOpen = false;
-const API_URL = "/api/postseason?board=afc-championship" + (BOARD_NUMBER === 2 ? "-2" : "");
+const API_URL = "/api/postseason?board=afc-championship&combined=1";
+const ROUND_NAME = "AFC Championship";
+let boardSettings = {1:{salesOpen:false},2:{salesOpen:false}};
 
 const PAYMENT_LINKS = {
 
@@ -605,7 +615,7 @@ const PAYMENT_LINKS = {
 };
 
 
-let currentSquares = [];
+let currentBoards = {1: [], 2: []};
 let selectedSquares = new Set();
 let currentReservation = null;
 
@@ -659,20 +669,22 @@ async function loadBoard() {
       );
     }
 
-    currentSquares =
-      Array.isArray(data.squares)
-        ? data.squares
-        : [];
+    currentBoards = {
+      1: Array.isArray(data.boards?.[1]?.squares) ? data.boards[1].squares : (data.squares || []),
+      2: Array.isArray(data.boards?.[2]?.squares) ? data.boards[2].squares : []
+    };
+    if (!data.boards?.[2]) throw new Error("Board 2 is not connected yet. Please try again later.");
 
+    boardSettings = {1:data.boards[1].settings,2:data.boards[2].settings};
+    for (const board of [1,2]) {
+      const sold = currentBoards[board].length === 100 && currentBoards[board].every(x=>String(x.status).toLowerCase()==="sold");
+      const status = document.getElementById(`boardStatus${board}`);
+      status.textContent = sold ? "SOLD OUT" : boardSettings[board]?.salesOpen ? "Reservations open" : "Reservations closed";
+      status.style.color = !sold && boardSettings[board]?.salesOpen ? "#116329" : "#c60c30";
+    }
     if (data.settings) {
-
-      salesOpen = data.settings.salesOpen === true;
-      if (!salesOpen) selectedSquares.clear();
-      PAYMENT_LINKS.zeffy = data.settings.zeffyUrl || "";
-      document.getElementById("zeffyButton").style.display = PAYMENT_LINKS.zeffy ? "" : "none";
       document.getElementById("matchup").textContent = data.settings.matchup + " • " + data.settings.kickoff;
-      document.getElementById("saleStatus").textContent = salesOpen ? "Reservations open" : "Preview only — reservations are closed.";
-      document.getElementById("saleStatus").style.color = salesOpen ? "#116329" : "#c60c30";
+
       const payouts =
         data.settings.payouts || {};
 
@@ -689,7 +701,7 @@ async function loadBoard() {
         " • Final: $" +
         Number(payouts.final || 0).toFixed(0) +
         " • Final Touch: $" +
-        Number(payouts.finalTouch || 0).toFixed(0) + " each (up to " + data.settings.maxTouch + ")" + (data.settings.reverse ? " • Reverse each quarter: $" + Number(data.settings.reverse).toFixed(0) : "");
+        Number(payouts.finalTouch || 0).toFixed(0) + " each (up to " + (data.settings.maxTouch || 4) + ")";
     }
 
     cleanSelections();
@@ -703,12 +715,13 @@ async function loadBoard() {
 
     errorBox.style.display = "block";
 
-    salesOpen = false;
+    boardSettings = {1:{salesOpen:false},2:{salesOpen:false}};
     selectedSquares.clear();
-    currentSquares = Array.from({length:100},(_,i)=>({square:i+1,status:"Available"}));
+    currentBoards = {1:Array.from({length:100},(_,i)=>({square:i+1,status:"Available"})),2:Array.from({length:100},(_,i)=>({square:i+1,status:"Available"}))};
+    for (const board of [1,2]) document.getElementById(`boardStatus${board}`).textContent = "Preview only — not live availability";
     displayBoard();
-    errorBox.textContent = "Board preview only. Reservations are not open.";
-    document.getElementById("saleStatus").textContent = "Preview only — not live availability.";
+    errorBox.textContent = "Reservations are unavailable until the boards are connected.";
+    console.warn("Playoff boards unavailable", error);
   }
 }
 
@@ -719,166 +732,49 @@ BOARD
 =====================================================
 */
 
-function cleanSelections() {
-
-  const available =
-    new Set(
-      currentSquares
-        .filter(function(item) {
-          return (
-            String(
-              item.status ||
-              "Available"
-            ).toLowerCase() ===
-            "available"
-          );
-        })
-        .map(function(item) {
-          return Number(
-            item.square
-          );
-        })
-    );
-
-  Array
-    .from(selectedSquares)
-    .forEach(function(number) {
-
-      if (!available.has(number)) {
-        selectedSquares.delete(
-          number
-        );
-      }
-
-    });
+function selectionKey(board, square) { return `${board}:${square}`; }
+function getSelectedSquares() {
+  return Array.from(selectedSquares).map(key => {
+    const [board,square] = key.split(":").map(Number);
+    return {board,square};
+  }).sort((a,b)=>a.board-b.board || a.square-b.square);
 }
-
-
+function selectedDescription(items) { return items.map(x=>`Board ${x.board} #${x.square}`).join(", "); }
+function cleanSelections() {
+  for (const key of Array.from(selectedSquares)) {
+    const [board,square] = key.split(":").map(Number);
+    const item = currentBoards[board]?.find(x=>Number(x.square)===square);
+    if (!boardSettings[board]?.salesOpen || !item || String(item.status||"").toLowerCase()!=="available") selectedSquares.delete(key);
+  }
+}
 function displayBoard() {
-
-  const board =
-    document.getElementById(
-      "board"
-    );
-
-  board.innerHTML = "";
-
-  currentSquares
-    .slice()
-    .sort(function(a, b) {
-      return (
-        Number(a.square) -
-        Number(b.square)
-      );
-    })
-    .forEach(function(item) {
-
-      const number =
-        Number(item.square);
-
-      const status =
-        String(
-          item.status ||
-          "Available"
-        ).toLowerCase();
-
-      const button =
-        document.createElement(
-          "button"
-        );
-
-      button.type = "button";
-
-      button.classList.add(
-        "square"
-      );
-
-      if (
-        status === "available" &&
-        selectedSquares.has(number)
-      ) {
-
-        button.classList.add(
-          "selected"
-        );
-
-      } else {
-
-        button.classList.add(
-          status
-        );
-      }
-
-      button.textContent =
-        number;
-
-      if (
-        salesOpen && status === "available"
-      ) {
-
-        button.onclick =
-          function() {
-            toggleSquare(
-              number
-            );
-          };
-
-      } else {
-
-        button.disabled = true;
-      }
-
-      board.appendChild(
-        button
-      );
-
+  for (const boardNumber of [1,2]) {
+    const board = document.getElementById(`board${boardNumber}`);
+    board.innerHTML = "";
+    currentBoards[boardNumber].slice().sort((a,b)=>Number(a.square)-Number(b.square)).forEach(item=>{
+      const number = Number(item.square);
+      const status = String(item.status||"Available").toLowerCase();
+      const key = selectionKey(boardNumber,number);
+      const button = document.createElement("button");
+      button.type="button";
+      button.classList.add("square", status==="available" && selectedSquares.has(key)?"selected":status);
+      button.textContent=number;
+      button.title=`Board ${boardNumber} square ${number}`;
+      if(boardSettings[boardNumber]?.salesOpen && status==="available") button.onclick=()=>toggleSquare(boardNumber,number);
+      else button.disabled=true;
+      board.appendChild(button);
     });
-
+  }
   updateSelectionSummary();
 }
-
-
-function toggleSquare(number) {
-  if (!salesOpen) return;
-
-  if (
-    selectedSquares.has(
-      number
-    )
-  ) {
-
-    selectedSquares.delete(
-      number
-    );
-
-  } else {
-
-    selectedSquares.add(
-      number
-    );
-  }
-
+function toggleSquare(board,number) {
+  if (!boardSettings[board]?.salesOpen) return;
+  const key=selectionKey(board,number);
+  if(selectedSquares.has(key)) selectedSquares.delete(key);
+  else selectedSquares.add(key);
   displayBoard();
 }
-
-
-function clearSelections() {
-
-  selectedSquares.clear();
-
-  displayBoard();
-}
-
-
-function getSelectedSquares() {
-
-  return Array
-    .from(selectedSquares)
-    .sort(function(a, b) {
-      return a - b;
-    });
-}
-
+function clearSelections() { selectedSquares.clear(); displayBoard(); }
 
 function updateSelectionSummary() {
 
@@ -958,7 +854,6 @@ RESERVATION
 */
 
 function openReservationModal() {
-  if (!salesOpen) return;
 
   const squares =
     getSelectedSquares();
@@ -975,7 +870,7 @@ function openReservationModal() {
     "selectedList"
   ).textContent =
     "Squares: " +
-    squares.join(", ") +
+    selectedDescription(squares) +
     " — Total: $" +
     total;
 
@@ -1059,7 +954,7 @@ document
 
                   data: {
 
-                    squares:
+                    selections:
                       squares,
 
                     name:
@@ -1103,8 +998,10 @@ document
           );
         }
 
-        currentReservation =
-          result;
+        currentReservation = result;
+        const picked = new Set(result.selections.map(x=>x.board));
+        PAYMENT_LINKS.zeffy = picked.size === 1 ? (boardSettings[result.selections[0].board]?.zeffyUrl || "") : "";
+        document.getElementById("zeffyButton").style.display = PAYMENT_LINKS.zeffy ? "" : "none";
 
         closeReservationModal();
 
@@ -1119,8 +1016,8 @@ document
         document.getElementById(
           "paymentSummary"
         ).innerHTML =
-          "<strong>" + BOARD_NAME + " — Board " + BOARD_NUMBER + "</strong><br><strong>Squares:</strong> " +
-          result.squares.join(", ") +
+          "<strong>Squares:</strong> " +
+          selectedDescription(result.selections) +
 
           "<br><strong>Price per square:</strong> $" +
           PRICE_PER_SQUARE +
@@ -1176,6 +1073,18 @@ async function choosePaymentMethod(
     return;
   }
 
+  const selectedBoards = new Set(
+    currentReservation.selections.map(
+      item => Number(item.board)
+    )
+  );
+
+  if (method === "zeffy" && selectedBoards.size > 1) {
+    document.getElementById("paymentStatus").textContent =
+      "Zeffy payments are limited to one board per transaction. Please use PayPal to pay for squares from both boards together.";
+    return;
+  }
+
   const paymentUrl =
     PAYMENT_LINKS[method];
 
@@ -1218,11 +1127,13 @@ async function choosePaymentMethod(
 
               data: {
 
-                squares:
-                  currentReservation.squares,
+                selections:
+                  currentReservation.selections,
 
                 email:
                   currentReservation.email,
+
+                reservationId: currentReservation.reservationId,
 
                 paymentMethod:
                   method
@@ -1243,8 +1154,24 @@ async function choosePaymentMethod(
         "Payment method could not be saved."
       );
     }
+if (method === "zeffy") {
+  const board = currentReservation.selections[0].board;
 
-    if (method === "zeffy") paymentStatus.textContent = "Select " + BOARD_NAME + ", Board " + BOARD_NUMBER + ", and enter the reserved square numbers and email: " + currentReservation.email;
+  const squares = currentReservation.selections
+    .map(item => item.square)
+    .join(", ");
+
+  paymentStatus.textContent =
+    "When completing your Zeffy payment, select " + ROUND_NAME + " and Board " +
+    board +
+    ", enter square number(s): " +
+    squares +
+    ", and use the email address: " +
+    currentReservation.email;
+} else {
+  paymentStatus.textContent =
+    "Please include " + ROUND_NAME + " — " + selectedDescription(currentReservation.selections) + " in your Venmo payment note.";
+}
     if (paymentWindow) {
 
       paymentWindow.location.href =
@@ -1335,8 +1262,8 @@ function renderPayPalButton() {
 
                   data: {
 
-                    squares:
-                      currentReservation.squares,
+                    selections:
+                      currentReservation.selections,
 
                     email:
                       currentReservation.email,
@@ -1402,8 +1329,8 @@ function renderPayPalButton() {
                       orderId:
                         data.orderID,
 
-                      squares:
-                        currentReservation.squares,
+                      selections:
+                        currentReservation.selections,
 
                       email:
                         currentReservation.email,
