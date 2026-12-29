@@ -9,7 +9,8 @@ const TWO_BOARD_WEEKS = new Set([
   "regular14",
   "regular15",
   "regular16",
-  "regular17"
+  "regular17",
+  "regular18"
 ]);
 
 
@@ -235,6 +236,16 @@ const BOARDS = {
       "regular season 17",
       "regular season week 17",
       "week 17"
+    ]
+  },
+
+  regular18: {
+    spreadsheetEnv: "REGULAR_18_SPREADSHEET_ID",
+    gameNames: [
+      "regular 18",
+      "regular season 18",
+      "regular season week 18",
+      "week 18"
     ]
   }
 };
@@ -542,7 +553,7 @@ function findBoard(
   };
 }
   const weekMatch = normalized.match(
-  /^week\s*(1[0-7]|[1-9])(?:\b|:)/
+  /^week\s*(1[0-8]|[1-9])(?:\b|:)/
 );
 
 if (weekMatch) {
