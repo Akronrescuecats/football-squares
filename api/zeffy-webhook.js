@@ -1274,6 +1274,32 @@ let matchedBoard =
     gameAnswer
   );
 
+// Each Super Bowl price has its own dedicated Zeffy campaign.
+// A missing or generic Super Bowl selection can be resolved from its
+// explicit campaign title (never infer the board from payment amount).
+const superBowlCampaign = description.match(
+  /^(?:buffalo bills )?super bowl(?: 2026[-–—]2027)?\s+\$(50|100)$/
+);
+if (superBowlCampaign) {
+  const key = `superbowl${superBowlCampaign[1]}`;
+  if (matchedBoard && matchedBoard.key !== key) {
+    throw new Error("Super Bowl campaign and game selection do not match.");
+  }
+  if (!matchedBoard) {
+    const game = normalizeGameName(gameAnswer);
+    if (game && game !== "super bowl") {
+      throw new Error("Invalid Super Bowl game selection. Manual review required.");
+    }
+    matchedBoard = { key, config: BOARDS[key] };
+  }
+}
+
+// A playoff campaign must explicitly identify one of the three rounds.
+if (/^playoffs 2026[-–—]2027 \$25$/.test(description) &&
+    !["wildcard", "divisional", "afcchampionship"].includes(matchedBoard?.key)) {
+  throw new Error("Missing or invalid playoff round. Manual review required.");
+}
+
 
 /*
 Season-Long uses its own dedicated
@@ -1333,15 +1359,21 @@ if (
       }
 
 
-      const boardAnswer =
-  findQuestionAnswer(
-    payment?.buyer_questions,
-    "select board number"
-  ) ||
-  findQuestionAnswer(
-    payment?.items?.[0]?.questions,
-    "select board number"
-  );
+      // Regular-season forms use "Select Board Number"; playoff forms
+      // use "Board #". Preserve both labels and reject conflicting answers.
+      const boardAnswers = [
+        payment?.buyer_questions,
+        payment?.items?.[0]?.questions
+      ].flatMap(questions => [
+        findQuestionAnswer(questions, "select board number"),
+        findQuestionAnswer(questions, "board #")
+      ]).map(normalizeGameName).filter(Boolean);
+
+      if (new Set(boardAnswers).size > 1) {
+        throw new Error("Conflicting board selections. Manual review required.");
+      }
+
+      const boardAnswer = boardAnswers[0] || "";
 
 const hasTwoBoards =
   TWO_BOARD_WEEKS.has(matchedBoard.key);
@@ -1417,3 +1449,4 @@ const result =
     }
   }
 };
+
