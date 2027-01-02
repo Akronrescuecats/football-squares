@@ -7,7 +7,7 @@ async function update(card) {
   const state=card.querySelector('.state'), button=card.querySelector('.board-button');
   const combined=card.dataset.combined==="true";
   try {
-    const response=await fetch('/api/postseason?board='+encodeURIComponent(card.dataset.key)+(combined?'&combined=1':''),{cache:'no-store'});
+    const response=await fetch('/api/postseason?board='+encodeURIComponent(card.dataset.key)+(combined?'&combined=1':'') );
     if(!response.ok)throw Error("Board not connected");
     const data=await response.json();if(!data.success)throw Error("Board not connected");
     const s=data.settings;

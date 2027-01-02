@@ -1,5 +1,7 @@
 
 import crypto from "crypto";
+import safety from "../lib/board-safety.cjs";
+const {withBoardLock,recordFailure,clearFailure,sheetsFetch}=safety;
 
 const SHEET_NAME = "Squares";
 const SETTINGS_SHEET_NAME = "Settings";
@@ -510,46 +512,13 @@ function findQuestionAnswer(
 
 
 function parseSquares(value) {
-
-  const matches =
-    cleanText(value)
-      .match(/\d+/g) ||
-    [];
-
-  const squares =
-    Array.from(
-      new Set(
-        matches
-          .map(Number)
-          .filter(
-            function(number) {
-
-              return (
-                Number.isInteger(
-                  number
-                ) &&
-                number >= 1 &&
-                number <= 100
-              );
-            }
-          )
-      )
-    )
-      .sort(
-        function(a, b) {
-          return a - b;
-        }
-      );
-
-  if (!squares.length) {
-    throw new Error(
-      "No valid square numbers were found in the Zeffy payment."
-    );
-  }
-
-  return squares;
+  const tokens=cleanText(value).split(/[,;\s]+/).filter(Boolean);
+  if (!tokens.length || tokens.some(x=>!/^\d{1,3}$/.test(x)||Number(x)<1||Number(x)>100))
+    throw Error("Invalid square numbers. Manual review required.");
+  const squares=tokens.map(Number);
+  if(new Set(squares).size!==squares.length) throw Error("Duplicate square numbers.");
+  return squares.sort((a,b)=>a-b);
 }
-
 
 function normalizeGameName(
   value
@@ -641,157 +610,31 @@ READ SETTINGS
 =====================================================
 */
 
-async function getPricePerSquare(
-  token,
-  board,
-  boardNumber = 1
-) {
-
-  const spreadsheetId =
-    getSpreadsheetId(
-      board
-    );
-
-  const range =
-    encodeURIComponent(
-`${boardNumber === 2 ? "'Settings 2'" : SETTINGS_SHEET_NAME}!B2`    );
-
-  const url =
-    "https://sheets.googleapis.com/v4/spreadsheets/" +
-    spreadsheetId +
-    "/values/" +
-    range;
-
-  const response =
-    await fetch(
-      url,
-      {
-        headers: {
-          Authorization:
-            "Bearer " +
-            token
-        },
-
-        cache:
-          "no-store"
-      }
-    );
-
-  const data =
-    await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data?.error?.message ||
-      "Could not read the board price."
-    );
-  }
-
-  const price =
-    Number(
-      data?.values?.[0]?.[0]
-    );
-
-  if (
-    !Number.isFinite(price) ||
-    price <= 0
-  ) {
-    throw new Error(
-      "The price per square in Settings!B2 is invalid."
-    );
-  }
-
-  return price;
+function sheetRange(tab, cells) {
+  return (tab.includes(" ") ? "'" + tab + "'" : tab)+"!"+cells;
 }
-
-
-/*
-=====================================================
-READ SQUARES
-=====================================================
-*/
-
-async function getAllRows(
-  token,
-  board,
-  boardNumber = 1
-) {
-
-  const spreadsheetId =
-    getSpreadsheetId(
-      board
-    );
-
-  const range =
-    encodeURIComponent(
-`${boardNumber === 2 ? "'Squares 2'" : SHEET_NAME}!A2:L101`    );
-
-  const url =
-    "https://sheets.googleapis.com/v4/spreadsheets/" +
-    spreadsheetId +
-    "/values/" +
-    range;
-
-  const response =
-    await fetch(
-      url,
-      {
-        headers: {
-          Authorization:
-            "Bearer " +
-            token
-        },
-
-        cache:
-          "no-store"
-      }
-    );
-
-  const data =
-    await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data?.error?.message ||
-      "Could not read the Squares sheet."
-    );
+function squareTab(number) {return number===2?"Squares 2":"Squares";}
+function settingsTab(number) {return number===2?"Settings 2":"Settings";}
+async function readBoard(token, board, boardNumber, hasTwoBoards) {
+  const ranges=[sheetRange(settingsTab(boardNumber),"B2"),sheetRange(squareTab(boardNumber),"A2:L101")];
+  if(hasTwoBoards) ranges.push(sheetRange(squareTab(boardNumber===1?2:1),"A2:L101"));
+  const query=new URLSearchParams();
+  for(const range of ranges)query.append("ranges",range);
+  const url="https://sheets.googleapis.com/v4/spreadsheets/"+getSpreadsheetId(board)+"/values:batchGet?"+query;
+  const response=await sheetsFetch(url,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw Error(data?.error?.message||"Could not read board.");
+  if(data.valueRanges?.length!==ranges.length)throw Error("Incomplete spreadsheet read.");
+  const price=Number(data.valueRanges[0].values?.[0]?.[0]);
+  if(!Number.isFinite(price)||price<=0)throw Error("Invalid board price.");
+  function rows(range) {
+    const values=range.values||[];
+    if(values.length!==100||values.some((r,i)=>Number(r[0])!==i+1))
+      throw Error("Invalid or incomplete square numbering. Manual review required.");
+    return values;
   }
-
-  const sourceRows =
-    data.values || [];
-
-  const rows = [];
-
-  for (
-    let index = 0;
-    index < 100;
-    index++
-  ) {
-
-    const source =
-      sourceRows[index] || [];
-
-    rows.push([
-      source[0] ||
-        String(index + 1),
-
-      source[1] || "",
-      source[2] || "",
-      source[3] || "",
-      source[4] || "",
-      source[5] || "",
-      source[6] || "",
-      source[7] || "",
-      source[8] || "",
-      source[9] || "",
-      source[10] || "",
-      source[11] || ""
-    ]);
-  }
-
-  return rows;
+  return {price,rows:rows(data.valueRanges[1]),otherRows:hasTwoBoards?rows(data.valueRanges[2]):[]};
 }
-
 
 /*
 =====================================================
@@ -864,589 +707,123 @@ PROCESS ZEFFY PAYMENT
 =====================================================
 */
 
-async function processPayment(
-  payment,
-  board,
-  boardNumber = 1
-) {
-
-  const googleToken =
-    await getGoogleAccessToken();
-
-  const paymentId =
-    cleanText(
-      payment?.id
-    );
-
-  const paymentStatus =
-    cleanText(
-      payment?.status
-    ).toLowerCase();
-
-  const currency =
-    cleanText(
-      payment?.currency
-    ).toLowerCase();
-
-  const buyerEmail =
-    cleanText(
-      payment?.buyer?.email
-    ).toLowerCase();
-
-  const amountCents =
-    Number(
-      payment?.amount
-    );
-
-const squareAnswer =
-  findQuestionAnswer(
-    payment?.buyer_questions,
-    "square number"
-  ) ||
-  findQuestionAnswer(
-    payment?.items?.[0]?.questions,
-    "square number"
-  );
-
-  const squares =
-    parseSquares(
-      squareAnswer
-    );
-
-
-  if (!paymentId) {
-    throw new Error(
-      "Zeffy payment ID is missing."
-    );
+function questionAnswers(payment, phrases) {
+  const groups=[payment.buyer_questions,...(payment.items||[]).map(i=>i.questions)];
+  const answers=groups.flatMap(qs=>Array.isArray(qs)?qs.filter(q=>phrases.some(p=>normalizeGameName(q.question).includes(p))).map(q=>cleanText(q.answer)):[]).filter(Boolean);
+  const unique=[...new Map(answers.map(x=>[normalizeGameName(x),x])).values()];
+  if(unique.length>1)throw Error("Conflicting "+phrases[0]+" answers. Manual review required.");
+  return unique[0]||"";
+}
+function routePayment(payment) {
+  const game=questionAnswers(payment,["week #: opponent","which game","playoff round"]);
+  const boardAnswer=normalizeGameName(questionAnswers(payment,["select board number","board #"]));
+  const squareAnswer=questionAnswers(payment,["square number"]);
+  const description=normalizeGameName(payment.description);
+  const regular=payment.campaign_id==="186267a9-006f-4bcc-b5bb-435b3e5bffc8"||description==="buffalo bills regular season 2026-akron rescue cats";
+  const playoffs=/^playoffs 2026[-–—]2027 \$25$/.test(description)||Boolean(process.env.ZEFFY_PLAYOFF_CAMPAIGN_ID&&payment.campaign_id===process.env.ZEFFY_PLAYOFF_CAMPAIGN_ID);
+  const superBowl=description.match(/^(?:buffalo bills )?super bowl(?: 2026[-–—]2027)?\s+\$(50|100)$/)||
+    [50,100].map(price=>process.env["ZEFFY_SUPER_BOWL_"+price+"_CAMPAIGN_ID"]===payment.campaign_id&&payment.campaign_id?[null,String(price)]:null).find(Boolean);
+  const holiday=/^buffalo bills regular season 2026\s*-\s*akron rescue cats[- ]holiday$/.test(description);
+  const preseason=/^buffalo bills pre[- ]season 2026\s*-\s*akron rescue cats$/.test(description);
+  const seasonLong=/season[- ]long/.test(description);
+  let matched=findBoard(game);
+  if(superBowl){
+    const key="superbowl"+superBowl[1];
+    if((matched&&matched.key!==key)||(!matched&&game&&normalizeGameName(game)!=="super bowl"))
+      throw Error("Super Bowl campaign and game selection do not match.");
+    matched={key,config:BOARDS[key]};
+  } else if(playoffs){
+    if(!["wildcard","divisional","afcchampionship"].includes(matched?.key))throw Error("Missing or invalid playoff round. Manual review required.");
+  } else if(seasonLong){
+    if(matched&&matched.key!=="seasonLong")throw Error("Season-long campaign and game selection do not match.");
+    matched={key:"seasonLong",config:BOARDS.seasonLong};
+  } else if(holiday){
+    if(!["christmas","thanksgiving"].includes(matched?.key))throw Error("Missing or invalid holiday game. Manual review required.");
+  } else if(preseason){
+    if(!/^preseason[123]$/.test(matched?.key||""))throw Error("Missing or invalid preseason game. Manual review required.");
+  } else if(regular){
+    if(matched&&/^(wildcard|divisional|afcchampionship|superbowl|seasonLong)/.test(matched.key))throw Error("Regular campaign and game selection do not match.");
+    if(!matched&&normalizeGameName(game)==="week 7")return null;
+  } else {
+    if(game||squareAnswer||boardAnswer||/football squares|playoffs|super bowl|regular season/.test(description))
+      throw Error("Unrecognized football campaign. Manual review required.");
+    return null;
   }
-
-
-  if (
-    paymentStatus !==
-    "succeeded"
-  ) {
-    throw new Error(
-      "The Zeffy payment is not successful."
-    );
-  }
-
-
-  if (
-    currency !==
-    "usd"
-  ) {
-    throw new Error(
-      "The Zeffy payment currency is not USD."
-    );
-  }
-
-
-  if (!buyerEmail) {
-    throw new Error(
-      "The Zeffy buyer email is missing."
-    );
-  }
-
-
-  const pricePerSquare =
-    await getPricePerSquare(
-      googleToken,
-      board,
-      boardNumber
-    );
-
-
-  const expectedCents =
-    Math.round(
-      squares.length *
-      pricePerSquare *
-      100
-    );
-
-
-  if (
-    amountCents !==
-    expectedCents
-  ) {
-
-    throw new Error(
-      "Zeffy payment amount does not match the selected squares."
-    );
-  }
-
-
-  const rows =
-    await getAllRows(
-      googleToken,
-      board,
-      boardNumber
-    );
-
-
-  /*
-  Duplicate protection.
-  */
-
-  const hasTwoBoards = Object.entries(BOARDS).some(
-  ([key, config]) =>
-    config === board && TWO_BOARD_WEEKS.has(key)
-);
-
-let duplicateCheckRows = [...rows];
-
-if (hasTwoBoards) {
-  const otherBoardRows = await getAllRows(
-    googleToken,
-    board,
-    boardNumber === 1 ? 2 : 1
-  );
-
-  duplicateCheckRows.push(...otherBoardRows);
+  if(!matched)throw Error("Missing or invalid game selection. Manual review required.");
+  const hasTwoBoards=TWO_BOARD_WEEKS.has(matched.key);
+  if(boardAnswer==="board 2"&&!hasTwoBoards)throw Error("Board 2 is not available for this game.");
+  if((hasTwoBoards||boardAnswer)&&!["board 1","board 2"].includes(boardAnswer))
+    throw Error("Missing or invalid board selection. Manual review required.");
+  return {...matched,hasTwoBoards,boardNumber:boardAnswer==="board 2"?2:1,squares:parseSquares(squareAnswer)};
 }
 
-const alreadyRecorded = duplicateCheckRows.some(
-  row => cleanText(row[8]) === paymentId
-);
-
-
-  if (
-    alreadyRecorded
-  ) {
-
-    return {
-      success:
-        true,
-
-      alreadyProcessed:
-        true,
-
-      paymentId:
-        paymentId,
-
-      squares:
-        squares
-    };
-  }
-
-
-  /*
-  Verify pending reservation.
-  */
-
-  squares.forEach(
-    function(squareNumber) {
-
-      const row =
-        rows[
-          squareNumber - 1
-        ];
-
-      const status =
-        normalizeStatus(
-          row[1]
-        );
-
-      const reservedEmail =
-        cleanText(
-          row[3]
-        ).toLowerCase();
-
-
-      if (
-        status !==
-        "pending"
-      ) {
-
-        throw new Error(
-          "Square " +
-          squareNumber +
-          " is not currently pending."
-        );
-      }
-
-
-      if (
-        reservedEmail !==
-        buyerEmail
-      ) {
-
-        throw new Error(
-          "Square " +
-          squareNumber +
-          " belongs to a different reservation email."
-        );
-      }
+async function processPayment(payment, route) {
+  const paymentId=cleanText(payment.id), email=normalizeGameName(payment.buyer?.email);
+  const name=[payment.buyer?.first_name,payment.buyer?.last_name].map(cleanText).filter(Boolean).join(" ")||cleanText(payment.buyer?.company_name);
+  const phone=questionAnswers(payment,["phone number"]);
+  if(!paymentId||!email)throw Error("Missing payment ID or buyer email.");
+  if(payment.status!=="succeeded"||normalizeGameName(payment.currency)!=="usd")throw Error("Payment is not a successful USD payment.");
+  if(payment.refund_status&&payment.refund_status!=="none"||payment.dispute)throw Error("Refunded or disputed payment requires review.");
+  return withBoardLock(getSpreadsheetId(route.config),async()=>{
+    const token=await getGoogleAccessToken();
+    const {price,rows,otherRows}=await readBoard(token,route.config,route.boardNumber,route.hasTwoBoards);
+    const fixedPrice=route.key==="superbowl50"?50:route.key==="superbowl100"?100:route.hasTwoBoards&&["wildcard","divisional","afcchampionship"].includes(route.key)?25:null;
+    if(fixedPrice!==null&&price!==fixedPrice)throw Error("Campaign price and spreadsheet price do not match.");
+    const expected=Math.round(route.squares.length*price*100);
+    if(Number(payment.amount)!==expected)throw Error("Zeffy payment amount does not match the selected squares.");
+    if(otherRows.some(row=>cleanText(row[8])===paymentId)||rows.some((r,i)=>cleanText(r[8])===paymentId&&!route.squares.includes(i+1)))
+      throw Error("Payment ID is already recorded on an unexpected square. Manual review required.");
+    const updates=[];
+    const paymentDate=Number.isFinite(Number(payment.created))&&Number(payment.created)>0?new Date(Number(payment.created)*1000).toISOString():new Date().toISOString();
+    for(const square of route.squares){
+      const row=rows[square-1], status=normalizeStatus(row[1]), owner=normalizeGameName(row[3]);
+      const ref=cleanText(row[8]), method=normalizeGameName(row[6]), paid=normalizeGameName(row[7])==="paid";
+      if(ref===paymentId&&status==="sold"&&method==="zeffy"&&paid&&owner===email)continue;
+      if(ref||paid||status==="sold")throw Error("Square "+square+" is already paid or sold. Manual review required.");
+      const pending=status==="pending"&&owner===email&&(!method||method==="zeffy");
+      const available=(status==="available"||status==="")&&row.slice(2,12).every(x=>!cleanText(x));
+      if(!pending&&!available)throw Error("Square "+square+" has a conflicting reservation or status. Manual review required.");
+      if(!pending&&!name)throw Error("Direct purchase is missing buyer name.");
+      updates.push({range:sheetRange(squareTab(route.boardNumber),"B"+(square+1)+":L"+(square+1)),values:[[
+        "Sold",pending?row[2]||name:name,email,pending?row[4]||phone:phone,pending?row[5]||"": "",
+        "Zeffy","Paid",paymentId,price,paymentDate,pending?row[11]||"":""
+      ]]});
     }
-  );
-
-
-  /*
-  Mark Sold + Zeffy + Paid.
-  */
-
-  const paymentDate =
-    new Date()
-      .toISOString();
-
-  const updates = [];
-
-
-  squares.forEach(
-    function(squareNumber) {
-
-      const row =
-        rows[
-          squareNumber - 1
-        ];
-
-      const sheetRow =
-        squareNumber + 1;
-
-
-      updates.push({
-
-        range:
-`${boardNumber === 2 ? "'Squares 2'" : SHEET_NAME}!B${sheetRow}:L${sheetRow}`,
-        values: [[
-
-          "Sold",
-
-          row[2] || "",
-
-          row[3] || "",
-
-          row[4] || "",
-
-          row[5] || "",
-
-          "Zeffy",
-
-          "Paid",
-
-          paymentId,
-
-          pricePerSquare,
-
-          paymentDate,
-
-          row[11] || ""
-
-        ]]
-      });
-    }
-  );
-
-
-  await batchUpdateRows(
-    googleToken,
-    board,
-    updates
-  );
-
-
-  return {
-    success:
-      true,
-
-    paymentId:
-      paymentId,
-
-    squares:
-      squares,
-
-    amount:
-      expectedCents /
-      100
-  };
+    await batchUpdateRows(token,route.config,updates);
+    return {success:true,alreadyProcessed:updates.length===0,paymentId,squares:route.squares,amount:expected/100};
+  });
 }
-
-
-/*
-=====================================================
-ZEFFY WEBHOOK
-=====================================================
-*/
-
+function verifySignature(request,raw) {
+  const secret=process.env.ZEFFY_WEBHOOK_SIGNING_SECRET;
+  if(!secret)throw Error("Zeffy webhook signing secret is not configured.");
+  const header=request.headers.get("Zeffy-Signature")||"";
+  const parts=Object.fromEntries(header.split(",").map(x=>x.trim().split("=")));
+  if(!/^\d+$/.test(parts.t||"")||!/^([0-9a-f]{64})$/i.test(parts.v1||"")||Math.abs(Date.now()/1000-Number(parts.t))>300)return false;
+  const digest=crypto.createHmac("sha256",secret).update(parts.t+"."+raw).digest();
+  return crypto.timingSafeEqual(digest,Buffer.from(parts.v1,"hex"));
+}
 export default {
-
   async fetch(request) {
-
-
-    /*
-    Browser health check.
-    */
-
-    if (
-      request.method !==
-      "POST"
-    ) {
-
-      return Response.json(
-        {
-          success:
-            true,
-
-          message:
-            "Zeffy webhook endpoint is active."
-        },
-        {
-          status:
-            200
-        }
-      );
-    }
-
-
+    if(request.method!=="POST")return Response.json({success:true,message:"Zeffy webhook endpoint is active."});
+    let event,route;
     try {
-
-      const body =
-        await request.json();
-
-
-      console.log(
-        "ZEFFY WEBHOOK RECEIVED:",
-        JSON.stringify(
-          body
-        )
-      );
-
-
-      /*
-      Ignore anything except
-      completed payments.
-      */
-
-      if (
-        cleanText(
-          body?.type
-        ) !==
-        "payment.completed"
-      ) {
-
-        return Response.json(
-          {
-            success:
-              true,
-
-            ignored:
-              true,
-
-            reason:
-              "Not a payment.completed event."
-          },
-          {
-            status:
-              200
-          }
-        );
-      }
-
-
-      const payment =
-        body?.data;
-
-
-      if (!payment) {
-
-        throw new Error(
-          "Zeffy payment data is missing."
-        );
-      }
-
-
-   const gameAnswer =
-  findQuestionAnswer(
-    payment?.buyer_questions,
-    "week #: opponent"
-  ) ||
-  findQuestionAnswer(
-    payment?.items?.[0]?.questions,
-    "week #: opponent"
-  );
-
-const description =
-  cleanText(
-    payment?.description
-  ).toLowerCase();
-
-let matchedBoard =
-  findBoard(
-    gameAnswer
-  );
-
-// Each Super Bowl price has its own dedicated Zeffy campaign.
-// A missing or generic Super Bowl selection can be resolved from its
-// explicit campaign title (never infer the board from payment amount).
-const superBowlCampaign = description.match(
-  /^(?:buffalo bills )?super bowl(?: 2026[-–—]2027)?\s+\$(50|100)$/
-);
-if (superBowlCampaign) {
-  const key = `superbowl${superBowlCampaign[1]}`;
-  if (matchedBoard && matchedBoard.key !== key) {
-    throw new Error("Super Bowl campaign and game selection do not match.");
-  }
-  if (!matchedBoard) {
-    const game = normalizeGameName(gameAnswer);
-    if (game && game !== "super bowl") {
-      throw new Error("Invalid Super Bowl game selection. Manual review required.");
-    }
-    matchedBoard = { key, config: BOARDS[key] };
-  }
-}
-
-// A playoff campaign must explicitly identify one of the three rounds.
-if (/^playoffs 2026[-–—]2027 \$25$/.test(description) &&
-    !["wildcard", "divisional", "afcchampionship"].includes(matchedBoard?.key)) {
-  throw new Error("Missing or invalid playoff round. Manual review required.");
-}
-
-
-/*
-Season-Long uses its own dedicated
-Zeffy campaign, so it does not need
-a "Which Game?" answer.
-
-If the Zeffy payment description
-identifies the Season-Long campaign,
-route it directly to Season-Long.
-*/
-    
-if (
-  !matchedBoard &&
-  description.includes(
-    "season long"
-  )
-) {
-  matchedBoard = {
-    key:
-      "seasonLong",
-
-    config:
-      BOARDS.seasonLong
-  };
-}
-
-
-      /*
-      Ignore boards we have not
-      connected yet.
-      */
-
-      if (!matchedBoard) {
-
-        console.log(
-          "ZEFFY PAYMENT IGNORED - GAME:",
-          gameAnswer
-        );
-
-
-        return Response.json(
-          {
-            success:
-              true,
-
-            ignored:
-              true,
-
-            reason:
-              "This board has not been connected to the Zeffy webhook yet."
-          },
-          {
-            status:
-              200
-          }
-        );
-      }
-
-
-      // Regular-season forms use "Select Board Number"; playoff forms
-      // use "Board #". Preserve both labels and reject conflicting answers.
-      const boardAnswers = [
-        payment?.buyer_questions,
-        payment?.items?.[0]?.questions
-      ].flatMap(questions => [
-        findQuestionAnswer(questions, "select board number"),
-        findQuestionAnswer(questions, "board #")
-      ]).map(normalizeGameName).filter(Boolean);
-
-      if (new Set(boardAnswers).size > 1) {
-        throw new Error("Conflicting board selections. Manual review required.");
-      }
-
-      const boardAnswer = boardAnswers[0] || "";
-
-const hasTwoBoards =
-  TWO_BOARD_WEEKS.has(matchedBoard.key);
-
-let boardNumber = 1;
-
-if (normalizeGameName(boardAnswer) === "board 2") {
-  if (!hasTwoBoards) {
-    throw new Error(
-      "Board 2 is not available for this game."
-    );
-  }
-
-  boardNumber = 2;
-
-} else if (
-  normalizeGameName(boardAnswer) !== "board 1" &&
-  (hasTwoBoards || boardAnswer)
-) {
-  throw new Error(
-    "Missing or invalid board selection. Manual review required."
-  );
-}
-
-const result =
-  await processPayment(
-    payment,
-    matchedBoard.config,
-    boardNumber
-  );
-
-
-      console.log(
-        "ZEFFY PAYMENT PROCESSED:",
-        matchedBoard.key,
-        JSON.stringify(
-          result
-        )
-      );
-
-
-      return Response.json(
-        result,
-        {
-          status:
-            200
-        }
-      );
-
-
-    } catch (error) {
-
-      console.error(
-        "ZEFFY WEBHOOK ERROR:",
-        error
-      );
-
-
-      return Response.json(
-        {
-          success:
-            false,
-
-          message:
-            error?.message ||
-            String(error)
-        },
-        {
-          status:
-            500
-        }
-      );
+      const raw=await request.text();
+      if(!verifySignature(request,raw))return Response.json({success:false,message:"Invalid webhook signature."},{status:401});
+      event=JSON.parse(raw);
+      if(event.type!=="payment.completed")return Response.json({success:true,ignored:true});
+      if(!event.data)throw Error("Zeffy payment data is missing.");
+      route=routePayment(event.data);
+      if(!route){console.info("ZEFFY NON-BOARD PAYMENT IGNORED",event.id,event.data.campaign_id);return Response.json({success:true,ignored:true});}
+      const result=await processPayment(event.data,route);
+      await clearFailure(event.id||event.data.id);
+      console.info("ZEFFY PAYMENT PROCESSED",event.id,route.key,route.boardNumber,result.squares);
+      return Response.json(result);
+    }catch(error){
+      const id=event?.id||event?.data?.id;
+      const details={eventId:id,paymentId:event?.data?.id,campaignId:event?.data?.campaign_id,game:route?.key,board:route?.boardNumber,squares:route?.squares,amount:event?.data?.amount,reason:error.message,at:new Date().toISOString()};
+      console.error("ZEFFY PAYMENT REVIEW REQUIRED",JSON.stringify(details));
+      if(id)try{await recordFailure(id,details);}catch{console.error("ZEFFY REVIEW STORAGE FAILED",id);}
+      return Response.json({success:false,message:error.message},{status:500});
     }
   }
 };
-

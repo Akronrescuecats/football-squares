@@ -1,3 +1,4 @@
+import safety from "../lib/board-safety.cjs";
 import crypto from "crypto";
 
 const SHEET_NAME = "Squares";
@@ -132,7 +133,7 @@ async function getSettings(token, week) {
     "/values/" +
     range;
 
-  const response = await fetch(url, {
+  const response = await safety.sheetsFetch(url, {
     headers: {
       Authorization: "Bearer " + token
     },
@@ -198,7 +199,7 @@ async function getAllRows(token, week) {
     "/values/" +
     range;
 
-  const response = await fetch(url, {
+  const response = await safety.sheetsFetch(url, {
     headers: {
       Authorization: "Bearer " + token
     },
@@ -334,7 +335,8 @@ async function releaseExpiredReservations(
   const updates = [];
 
   rows.forEach(function(row, index) {
-    if (normalizeStatus(row[1]) !== "Pending") {
+    if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
+      if (normalizeStatus(row[1]) !== "Pending") {
       return;
     }
 
@@ -405,14 +407,7 @@ async function reserveSquares(token, formData, week) {
 
   let rows = await getAllRows(token, week);
 
-  await releaseExpiredReservations(
-    token,
-    rows,
-    settings.holdMinutes,
-    week
-  );
-
-  rows = await getAllRows(token, week);
+  rows = safety.projectedRows(rows, settings.holdMinutes);
 
   const unavailable = [];
 
@@ -1237,7 +1232,7 @@ async function processZeffyCompletedPayment(
   };
 }
 
-export default {
+const handler = {
   async fetch(request) {
     try {
       const week = getWeek(request);
@@ -1335,17 +1330,7 @@ export default {
           week
         );
 
-        await releaseExpiredReservations(
-          token,
-          rows,
-          settings.holdMinutes,
-          week
-        );
-
-        rows = await getAllRows(
-          token,
-          week
-        );
+        rows = safety.projectedRows(rows, settings.holdMinutes);
 
         return Response.json({
           success: true,
@@ -1380,3 +1365,6 @@ export default {
     }
   }
 };
+
+
+export default {async fetch(request){try{return await safety.boardRequest(request,getSpreadsheetId(getWeek(request)),()=>handler.fetch(request));}catch(error){return Response.json({success:false,message:error.message},{status:503});}}};

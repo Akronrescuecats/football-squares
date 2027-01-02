@@ -1,3 +1,4 @@
+import safety from "../lib/board-safety.cjs";
 import crypto from "crypto";
 
 const SHEET_NAME = "Squares";
@@ -201,7 +202,7 @@ async function getSettings(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -337,7 +338,7 @@ async function getAllRows(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -566,6 +567,7 @@ async function releaseExpiredReservations(
   rows.forEach(
     function(row, index) {
 
+      if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
       if (
         normalizeStatus(
           row[1]
@@ -699,16 +701,7 @@ async function reserveSquares(
       token
     );
 
-  await releaseExpiredReservations(
-    token,
-    rows,
-    settings.holdMinutes
-  );
-
-  rows =
-    await getAllRows(
-      token
-    );
+  rows = safety.projectedRows(rows, settings.holdMinutes);
 
   const unavailable = [];
 
@@ -1914,7 +1907,7 @@ MAIN API
 =====================================================
 */
 
-export default {
+const handler = {
 
   async fetch(request) {
 
@@ -2053,16 +2046,7 @@ export default {
             token
           );
 
-        await releaseExpiredReservations(
-          token,
-          rows,
-          settings.holdMinutes
-        );
-
-        rows =
-          await getAllRows(
-            token
-          );
+        rows = safety.projectedRows(rows, settings.holdMinutes);
 
         return Response.json({
           success: true,
@@ -2110,3 +2094,6 @@ export default {
     }
   }
 };
+
+
+export default {async fetch(request){try{return await safety.boardRequest(request,getSpreadsheetId(),()=>handler.fetch(request));}catch(error){return Response.json({success:false,message:error.message},{status:503});}}};
