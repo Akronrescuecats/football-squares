@@ -1,3 +1,4 @@
+import safety from "../lib/board-safety.cjs";
 import crypto from "crypto";
 
 const SHEET_NAME = "Squares";
@@ -214,7 +215,7 @@ async function getSettings(token, board = 1) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -350,7 +351,7 @@ async function getAllRows(token, board = 1) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -581,6 +582,7 @@ async function releaseExpiredReservations(
   rows.forEach(
     function(row, index) {
 
+      if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
       if (
         normalizeStatus(
           row[1]
@@ -1528,7 +1530,7 @@ MAIN API
 =====================================================
 */
 
-export default {
+const handler = {
 
   async fetch(request) {
 
@@ -1667,24 +1669,13 @@ export default {
       ===============================================
       */
 
-      const settings =
-        await getSettings(
-          token
-        );
-
-      if (
-        request.method ===
-        "GET"
-      ) {
-
+      if (request.method === "GET") {
         const boards = {};
-        for (const board of [1,2]) {
-          const boardSettings = await getSettings(token,board);
-          let rows = await getAllRows(token,board);
-          await releaseExpiredReservations(token,rows,boardSettings.holdMinutes,board);
-          rows = await getAllRows(token,board);
+        await Promise.all([1,2].map(async board=>{
+          const [boardSettings, sourceRows] = await Promise.all([getSettings(token,board),getAllRows(token,board)]);
+          const rows = safety.projectedRows(sourceRows,boardSettings.holdMinutes);
           boards[board] = {settings:boardSettings,squares:rowsToPublicSquares(rows)};
-        }
+        }));
         return Response.json({success:true,settings:boards[1].settings,squares:boards[1].squares,boards});
       }
 
@@ -1722,3 +1713,6 @@ export default {
     }
   }
 };
+
+
+export default {async fetch(request){try{return await safety.boardRequest(request,getSpreadsheetId(),()=>handler.fetch(request));}catch(error){return Response.json({success:false,message:error.message},{status:503});}}};

@@ -31,7 +31,7 @@ async function updateSoldOutButtons() {
       let apiUrl;
       if (Number(week) <= 9) { apiUrl = `/api/regular?week=${week}`; }
       else { apiUrl = `/api/regular-${week}`; }
-      const response = await fetch(apiUrl, { cache: "no-store" });
+      const response = await fetch(apiUrl);
       if (!response.ok) continue;
       const data = await response.json();
       const twoBoardWeeks = [11, 13, 14, 15, 16, 17, 18];
@@ -46,3 +46,4 @@ async function updateSoldOutButtons() {
 }
 updateSoldOutButtons();
 </script></body></html>
+

@@ -1,3 +1,4 @@
+import safety from "../lib/board-safety.cjs";
 import crypto from "crypto";
 
 const CONFIG = Object.freeze({
@@ -231,7 +232,7 @@ async function getSettings(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -376,7 +377,7 @@ async function getAllRows(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -605,6 +606,7 @@ async function releaseExpiredReservations(
   rows.forEach(
     function(row, index) {
 
+      if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
       if (
         normalizeStatus(
           row[1]
@@ -738,16 +740,7 @@ async function reserveSquares(
       token
     );
 
-  await releaseExpiredReservations(
-    token,
-    rows,
-    settings.holdMinutes
-  );
-
-  rows =
-    await getAllRows(
-      token
-    );
+  rows = safety.projectedRows(rows, settings.holdMinutes);
 
   const unavailable = [];
 
@@ -2094,16 +2087,7 @@ return {
             token
           );
 
-        await releaseExpiredReservations(
-          token,
-          rows,
-          settings.holdMinutes
-        );
-
-        rows =
-          await getAllRows(
-            token
-          );
+        rows = safety.projectedRows(rows, settings.holdMinutes);
 
         return Response.json({
           success: true,
@@ -2365,7 +2349,7 @@ async function getSettings(token, board = 1) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -2509,7 +2493,7 @@ async function getAllRows(token, board = 1) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -2737,6 +2721,7 @@ async function releaseExpiredReservations(
   rows.forEach(
     function(row, index) {
 
+      if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
       if (
         normalizeStatus(
           row[1]
@@ -3531,24 +3516,13 @@ return {
       ===============================================
       */
 
-      const settings =
-        await getSettings(
-          token
-        );
-
-      if (
-        request.method ===
-        "GET"
-      ) {
-
+      if (request.method === "GET") {
         const boards = {};
-        for (const board of [1,2]) {
-          const boardSettings = await getSettings(token,board);
-          let rows = await getAllRows(token,board);
-          await releaseExpiredReservations(token,rows,boardSettings.holdMinutes,board);
-          rows = await getAllRows(token,board);
+        await Promise.all([1,2].map(async board=>{
+          const [boardSettings, sourceRows] = await Promise.all([getSettings(token,board),getAllRows(token,board)]);
+          const rows = safety.projectedRows(sourceRows,boardSettings.holdMinutes);
           boards[board] = {settings:boardSettings,squares:rowsToPublicSquares(rows)};
-        }
+        }));
         return Response.json({success:true,settings:boards[1].settings,squares:boards[1].squares,boards});
       }
 
@@ -3588,4 +3562,7 @@ return {
 };
 
 }
-export default {async fetch(request) { const params = new URL(request.url).searchParams; const key = params.get('board'); if (!Object.hasOwn(CONFIG,key)) return Response.json({success:false,message:'Unknown postseason board.'},{status:404}); if (params.get("combined")==="1") { if (!["wild-card","divisional","afc-championship"].includes(key)) return Response.json({success:false,message:"Combined checkout is available for playoff rounds only."},{status:400}); return createCombinedPlayoffHandler(CONFIG[key]).fetch(request); } return createBoardHandler(CONFIG[key]).fetch(request); }};
+const handler = {async fetch(request) { const params = new URL(request.url).searchParams; const key = params.get('board'); if (!Object.hasOwn(CONFIG,key)) return Response.json({success:false,message:'Unknown postseason board.'},{status:404}); if (params.get("combined")==="1") { if (!["wild-card","divisional","afc-championship"].includes(key)) return Response.json({success:false,message:"Combined checkout is available for playoff rounds only."},{status:400}); return createCombinedPlayoffHandler(CONFIG[key]).fetch(request); } return createBoardHandler(CONFIG[key]).fetch(request); }};
+
+
+export default {async fetch(request){const key=new URL(request.url).searchParams.get("board"); if(!Object.hasOwn(CONFIG,key))return handler.fetch(request);return safety.boardRequest(request,process.env[CONFIG[key].env],()=>handler.fetch(request));}};

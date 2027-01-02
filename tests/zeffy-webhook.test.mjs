@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, createHmac } from "node:crypto";
 import { test } from "node:test";
 import webhook from "../api/zeffy-webhook.js";
 
+process.env.ZEFFY_WEBHOOK_SIGNING_SECRET="test-secret";
+process.env.UPSTASH_REDIS_REST_URL="https://redis.example.invalid";
+process.env.UPSTASH_REDIS_REST_TOKEN="test-token";
 const buyer = "test@example.invalid";
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
@@ -31,7 +34,7 @@ function payment({ game, board, label = "Board #", description = playoffDescript
   return { type: "payment.completed", data: {
     id: "synthetic-payment-id", status: "succeeded", currency: "usd",
     amount: price * 100 * squares.split(",").length, description,
-    buyer: { email: buyer }, buyer_questions: itemQuestions ? [] : questions,
+    buyer: { email: buyer, first_name:"Test", last_name:"Buyer" }, buyer_questions: itemQuestions ? [] : questions,
     items: [{ questions: itemQuestions ? questions : [] }]
   }};
 }
@@ -41,13 +44,14 @@ async function setup(t, env, price, { pending = true } = {}) {
   process.env[env] = sheetId;
   t.after(() => { delete process.env[env]; });
   const rows = [1, 2].map(() => Array.from({ length: 100 }, (_, i) => [
-    String(i + 1), pending ? "Pending" : "Available", "Test Buyer", buyer,
-    "", "", "Zeffy", "", "", "", "", ""
+    String(i + 1), pending ? "Pending" : "Available", pending?"Test Buyer":"", pending?buyer:"",
+    "", "", pending?"Zeffy":"", "", "", "", "", ""
   ]));
   const writes = [];
   const reads = [];
   const respond = data => Response.json(data);
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    if(url===process.env.UPSTASH_REDIS_REST_URL) return respond({result:JSON.parse(options.body)[0]==="SET"?"OK":1});
     if (url === "https://oauth2.googleapis.com/token") return respond({ access_token: "fake" });
     const prefix = "https://sheets.googleapis.com/v4/spreadsheets/" + sheetId + "/";
     assert.ok(url.startsWith(prefix), "Unexpected network request or spreadsheet: " + url);
@@ -64,6 +68,11 @@ async function setup(t, env, price, { pending = true } = {}) {
       return respond({});
     }
     reads.push(path);
+    if(path.startsWith("values:batchGet?")){
+      const ranges=new URL(url).searchParams.getAll("ranges");
+      reads.push(...ranges.map(x=>"values/"+x));
+      return respond({valueRanges:ranges.map(range=>({values:range.includes("Settings")?[[price]]:rows[range.includes("Squares 2")?1:0]}))});
+    }
     if (/^values\/(Settings|'Settings 2')!B2$/.test(path)) return respond({ values: [[price]] });
     if (/^values\/(Squares|'Squares 2')!A2:L101$/.test(path)) return respond({ values: rows[path.includes("Squares 2") ? 1 : 0] });
     assert.fail("Unexpected read: " + path);
@@ -72,8 +81,9 @@ async function setup(t, env, price, { pending = true } = {}) {
 }
 
 async function send(body) {
+  const raw=JSON.stringify(body), t=Math.floor(Date.now()/1000), signature=createHmac("sha256",process.env.ZEFFY_WEBHOOK_SIGNING_SECRET).update(t+"."+raw).digest("hex");
   const response = await webhook.fetch(new Request("https://example.invalid/webhook", {
-    method: "POST", body: JSON.stringify(body)
+    method: "POST", body: raw, headers:{"Zeffy-Signature":"t="+t+",v1="+signature}
   }));
   return { status: response.status, body: await response.json() };
 }
@@ -151,7 +161,7 @@ test("existing unconnected week 7 stays ignored", async t => {
 for (const [name, data, message] of [
   ["missing playoff board", payment({ game: "Wild Card" }), /Missing or invalid board/],
   ["invalid playoff board", payment({ game: "Wild Card", board: "Board 3" }), /Missing or invalid board/],
-  ["conflicting labels", payment({ game: "Wild Card", board: "Board 1", extra: [question("Select Board Number", "Board 2")] }), /Conflicting board/],
+  ["conflicting labels", payment({ game: "Wild Card", board: "Board 1", extra: [question("Select Board Number", "Board 2")] }), /Conflicting select board number/],
   ["missing playoff round", payment({ board: "Board 1" }), /Missing or invalid playoff round/],
   ["invalid playoff round", payment({ game: "Week 17", board: "Board 1" }), /Missing or invalid playoff round/],
   ["Super Bowl price conflict", payment({ description: "Super Bowl 2026-2027 $100", game: "Super Bowl $50", price: 100 }), /do not match/],
@@ -170,15 +180,16 @@ test("same payment already recorded on other board is not written again", async 
   const data = payment({ game: "Wild Card", board: "Board 1" });
   rows[1][26][8] = data.data.id;
   const result = await send(data);
-  assert.equal(result.body.alreadyProcessed, true);
+  assert.equal(result.status, 500);
+  assert.match(result.body.message,/unexpected square/);
   assert.equal(writes.length, 0);
 });
-test("expired or released reservation is not overwritten", async t => {
+test("direct purchase on empty available square is recorded", async t => {
   const { writes } = await setup(t, roundCases[0][1], 25, { pending: false });
   const result = await send(payment({ game: "Wild Card", board: "Board 1" }));
-  assert.equal(result.status, 500);
-  assert.match(result.body.message, /not currently pending/);
-  assert.equal(writes.length, 0);
+  assert.equal(result.status, 200);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][0].values[0][1],"Test Buyer");
 });
 test("incorrect amount does not write", async t => {
   const { writes } = await setup(t, roundCases[0][1], 25);
@@ -186,4 +197,42 @@ test("incorrect amount does not write", async t => {
   assert.equal(result.status, 500);
   assert.match(result.body.message, /amount does not match/);
   assert.equal(writes.length, 0);
+});
+
+
+test("different pending owner and sold squares are never overwritten", async t=>{
+ const {writes,rows}=await setup(t,roundCases[0][1],25);
+ const data=payment({game:"Wild Card",board:"Board 2"});
+ rows[1][26][3]="someone@example.invalid";
+ assert.equal((await send(data)).status,500);
+ rows[1][26][1]="Sold"; rows[1][26][3]=buyer; rows[1][26][8]="other-payment";
+ assert.equal((await send(data)).status,500);assert.equal(writes.length,0);
+});
+test("partial replay fills only missing square",async t=>{
+ const {writes,rows}=await setup(t,roundCases[0][1],25);
+ const data=payment({game:"Wild Card",board:"Board 1",squares:"27,28"});
+ rows[0][26][1]="Sold";rows[0][26][7]="Paid";rows[0][26][8]=data.data.id;
+ assert.equal((await send(data)).status,200);assert.equal(writes[0].length,1);
+ assert.equal(writes[0][0].range,"Squares!B29:L29");
+});
+test("one conflicting square prevents entire batch",async t=>{
+ const {writes,rows}=await setup(t,roundCases[0][1],25);
+ rows[0][27][3]="other@example.invalid";
+ assert.equal((await send(payment({game:"Wild Card",board:"Board 1",squares:"27,28"}))).status,500);
+ assert.equal(writes.length,0);
+});
+test("unsigned purchase fails before any network activity",async t=>{
+ t.mock.method(globalThis,"fetch",()=>assert.fail("No network"));
+ const res=await webhook.fetch(new Request("https://example.invalid",{method:"POST",body:JSON.stringify(payment({game:"Wild Card",board:"Board 1"}))}));
+ assert.equal(res.status,401);
+});
+test("regular campaign without a game requires review rather than ignored",async t=>{
+ const {writes}=await setup(t,"REGULAR_17_SPREADSHEET_ID",25);
+ const res=await send(payment({description:regularDescription,board:"Board 2",squares:"25"}));
+ assert.equal(res.status,500);assert.match(res.body.message,/game selection/);assert.equal(writes.length,0);
+});
+test("unrelated donation ignored",async t=>{
+ const {writes}=await setup(t,"REGULAR_17_SPREADSHEET_ID",25);
+ const data=payment({description:"General Donations"});data.data.buyer_questions=[];
+ const res=await send(data);assert.equal(res.body.ignored,true);assert.equal(writes.length,0);
 });

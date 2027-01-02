@@ -1,3 +1,4 @@
+const safety = require("../lib/board-safety.cjs");
 const crypto = require("crypto");
 
 const SHEET_NAME = "Squares";
@@ -191,7 +192,7 @@ async function getSettings(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -315,7 +316,7 @@ async function getAllRows(token) {
     range;
 
   const response =
-    await fetch(
+    await safety.sheetsFetch(
       url,
       {
         headers: {
@@ -544,6 +545,7 @@ async function releaseExpiredReservations(
   rows.forEach(
     function(row, index) {
 
+      if (row[8] || String(row[7] || "").trim().toLowerCase() === "paid") return;
       if (
         normalizeStatus(
           row[1]
@@ -660,14 +662,7 @@ async function reserveSquares(
   let rows =
     await getAllRows(token);
 
-  await releaseExpiredReservations(
-    token,
-    rows,
-    settings.holdMinutes
-  );
-
-  rows =
-    await getAllRows(token);
+  rows = safety.projectedRows(rows, settings.holdMinutes);
 
   const unavailable =
     [];
@@ -915,14 +910,7 @@ async function validatePayPalReservation(
   let rows =
     await getAllRows(token);
 
-  await releaseExpiredReservations(
-    token,
-    rows,
-    settings.holdMinutes
-  );
-
-  rows =
-    await getAllRows(token);
+  rows = safety.projectedRows(rows, settings.holdMinutes);
 
   squares.forEach(
     function(squareNumber) {
@@ -1438,8 +1426,7 @@ VERCEL HANDLER
 =====================================================
 */
 
-module.exports =
-  async function handler(
+async function handler(
     request,
     response
   ) {
@@ -1459,14 +1446,7 @@ module.exports =
         let rows =
           await getAllRows(token);
 
-        await releaseExpiredReservations(
-          token,
-          rows,
-          settings.holdMinutes
-        );
-
-        rows =
-          await getAllRows(token);
+        rows = safety.projectedRows(rows, settings.holdMinutes);
 
         return response
           .status(200)
@@ -1577,3 +1557,12 @@ module.exports =
         });
     }
   };
+
+
+module.exports = async function(request,response) {
+  try {
+    if(request.method==="POST")return await safety.withBoardLock(getSpreadsheetId(),()=>handler(request,response));
+    if(request.method==="GET")response.setHeader("Cache-Control","public, max-age=0, s-maxage=15");
+    return await handler(request,response);
+  }catch(error){return response.status(503).json({success:false,message:error.message});}
+};
